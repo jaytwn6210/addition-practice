@@ -1,0 +1,71 @@
+name: Build Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version matching the VERSION file (for example 1.0.1)
+        required: true
+        type: string
+      publish:
+        description: Publish a GitHub Release after the build succeeds
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_REPO_URL: https://github.com/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.404'
+      - name: Install build tools
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+          dotnet tool install vpk --version 1.2.161 --tool-path .tools
+      - name: Test and package
+        shell: pwsh
+        run: |
+          .\.venv\Scripts\python.exe -m unittest -v
+          .\scripts\build-release.ps1 -Version $env:RELEASE_VERSION -SourceType Github -Source $env:RELEASE_REPO_URL
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ inputs.version }}
+          path: artifacts/${{ inputs.version }}/*
+          if-no-files-found: error
+
+  publish:
+    if: ${{ inputs.publish }}
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_REPO_URL: https://github.com/${{ github.repository }}
+      VPK_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-${{ inputs.version }}
+          path: release
+      - name: Publish GitHub Release
+        shell: pwsh
+        run: |
+          dotnet tool install vpk --version 1.2.161 --tool-path .tools
+          .\.tools\vpk.exe upload github --repoUrl $env:RELEASE_REPO_URL --outputDir release --tag "v$env:RELEASE_VERSION" --releaseName "加法小勇士 v$env:RELEASE_VERSION" --publish
