@@ -9,5 +9,6 @@
 - 升級後的 `AdditionPractice.exe` 有顯示首頁；目前原始碼的 10 題 UI 流程跑完並顯示 10/10 結果。
 - 六項 `unittest` 通過。測試包未簽章，且更新來源為本機路徑，不能作為正式 GitHub 發佈包。
 - 以 `https://github.com/jaytwn6210/addition-practice` 建立正式 `1.0.1` 套件；封裝內 `release_config.json` 的來源與儲存庫相符，包含 `_tkinter.pyd`，更新資訊中的版本及 SHA256 與 full nupkg 相符。
-- 再次使用隔離目錄安裝測試版 `1.0.0`，將**正式 `1.0.1` 的 full nupkg 與更新資訊**放進本機測試 feed，啟動舊版後確認 `sq.version` 由 `1.0.0` 變成 `1.0.1`；安裝目錄外的 `keep.txt` 仍為 `KEEP-ME`。這使用本機 feed 模擬下載，未測試 GitHub 線上下載。
+- 再次使用隔離目錄安裝測試版 `1.0.0`，將**正式 `1.0.1` 的 full nupkg 與更新資訊**放進本機測試 feed，啟動舊版後確認 `sq.version` 由 `1.0.0` 變成 `1.0.1`；安裝目錄外的 `keep.txt` 仍為 `KEEP-ME`。
+- Release 公開後，於另一個隔離目錄安裝測試版 `1.0.0`，透過 `ADDITION_UPDATE_SOURCE` 指向 `https://github.com/jaytwn6210/addition-practice`，從 GitHub 下載並升級到 `1.0.1`；安裝目錄外的資料標記仍為 `KEEP-ME`。
 - 正式套件目前未簽章。首次對外發佈時，Windows 可能顯示 SmartScreen 提示。
