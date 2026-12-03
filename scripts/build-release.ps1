@@ -69,6 +69,7 @@ $taskPyinstallerArgs = @(
     '--workpath', (Join-Path $taskBuildRoot 'work'),
     '--specpath', $taskBuildRoot,
     '--add-data', "$taskConfigPath;.",
+    '--add-data', "$(Join-Path $taskProjectRoot 'VERSION');.",
     '--collect-all', 'velopack',
     (Join-Path $taskProjectRoot 'app.py')
 )
@@ -76,7 +77,7 @@ $taskPyinstallerArgs = @(
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE." }
 
 $taskPackDir = Join-Path $taskBuildRoot 'dist\AdditionPractice'
-foreach ($taskRequiredFile in @('AdditionPractice.exe', '_internal\_tkinter.pyd', '_internal\tcl90.dll', '_internal\tcl9tk90.dll', '_internal\release_config.json')) {
+foreach ($taskRequiredFile in @('AdditionPractice.exe', '_internal\_tkinter.pyd', '_internal\tcl90.dll', '_internal\tcl9tk90.dll', '_internal\release_config.json', '_internal\VERSION')) {
     if (-not (Test-Path (Join-Path $taskPackDir $taskRequiredFile))) {
         throw "PyInstaller output is incomplete: $taskRequiredFile"
     }

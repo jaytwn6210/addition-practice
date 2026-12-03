@@ -6,6 +6,7 @@ import velopack
 
 from math_logic import MAX_SUM, QUESTION_COUNT, PracticeSession
 from updater import StartupUpdater
+from version_info import current_version
 
 
 COLORS = {
@@ -35,6 +36,7 @@ class AdditionApp(tk.Tk):
         self.geometry("900x720")
         self.minsize(500, 690)
         self.session: PracticeSession | None = None
+        self.version = current_version()
         self.screen = "home"
         self.choice_buttons: list[tk.Button] = []
         self.action_button: tk.Button | None = None
@@ -66,10 +68,16 @@ class AdditionApp(tk.Tk):
             highlightthickness=1,
         )
         card.pack(fill="both", expand=True)
+        header = tk.Frame(card, bg=COLORS["surface"])
+        header.pack(fill="x")
         tk.Label(
-            card, text=eyebrow, bg=COLORS["surface"], fg=COLORS["primary"],
+            header, text=eyebrow, bg=COLORS["surface"], fg=COLORS["primary"],
             font=("Microsoft JhengHei UI", 14, "bold"),
-        ).pack(anchor="w")
+        ).pack(side="left")
+        tk.Label(
+            header, text=f"目前版本 v{self.version}", bg=COLORS["surface"],
+            fg=COLORS["muted"], font=("Microsoft JhengHei UI", 12),
+        ).pack(side="right")
         tk.Label(
             card, text=heading, bg=COLORS["surface"], fg=COLORS["ink"],
             font=("Microsoft JhengHei UI", 29, "bold"),
@@ -136,7 +144,42 @@ class AdditionApp(tk.Tk):
         )
         self.update_status_label.pack(pady=(110, 30))
 
-    def show_update_error(self, message: str, *, can_continue: bool) -> None:
+    def show_update_required(self) -> None:
+        self.show_update_status("找到新版本，完成更新後才能開始練習。")
+        dialog = tk.Toplevel(self)
+        dialog.title("必須更新版本")
+        dialog.configure(bg=COLORS["surface"])
+        dialog.geometry("560x310")
+        dialog.resizable(False, False)
+        dialog.transient(self)
+        dialog.protocol("WM_DELETE_WINDOW", self.destroy)
+
+        content = tk.Frame(dialog, bg=COLORS["surface"], padx=32, pady=28)
+        content.pack(fill="both", expand=True)
+        tk.Label(
+            content, text="發現新版本", bg=COLORS["surface"], fg=COLORS["ink"],
+            font=("Microsoft JhengHei UI", 26, "bold"),
+        ).pack(anchor="w")
+        tk.Label(
+            content, text=f"目前版本 v{self.version}。請先更新，才能繼續使用。",
+            bg=COLORS["surface"], fg=COLORS["muted"],
+            font=("Microsoft JhengHei UI", 16), wraplength=480, justify="left",
+        ).pack(anchor="w", pady=(16, 30))
+
+        def begin_update() -> None:
+            dialog.grab_release()
+            dialog.destroy()
+            self.startup_updater.download()
+
+        actions = tk.Frame(content, bg=COLORS["surface"])
+        actions.pack(anchor="w")
+        update_button = self._button(actions, "立即更新", begin_update)
+        update_button.pack(side="left", padx=(0, 12))
+        self._button(actions, "關閉程式", self.destroy, primary=False).pack(side="left")
+        dialog.grab_set()
+        update_button.focus_set()
+
+    def show_update_error(self, message: str) -> None:
         self.screen = "update_error"
         card = self._base("更新提醒", "目前無法完成更新")
         tk.Label(
@@ -144,20 +187,11 @@ class AdditionApp(tk.Tk):
             font=("Microsoft JhengHei UI", 17), wraplength=650,
             justify="left", padx=20, pady=20,
         ).pack(fill="x", pady=(70, 22))
-        if can_continue:
-            tk.Label(
-                card, text="尚未確認有新版，可以暫時使用目前版本。",
-                bg=COLORS["surface"], fg=COLORS["muted"],
-                font=("Microsoft JhengHei UI", 15),
-            ).pack(pady=(0, 18))
         actions = tk.Frame(card, bg=COLORS["surface"])
         actions.pack()
         retry = self._button(actions, "重試更新", self.startup_updater.start)
         retry.pack(side="left", padx=8)
-        if can_continue:
-            self._button(actions, "暫時使用", self.show_home, primary=False).pack(side="left", padx=8)
-        else:
-            self._button(actions, "關閉程式", self.destroy, primary=False).pack(side="left", padx=8)
+        self._button(actions, "關閉程式", self.destroy, primary=False).pack(side="left", padx=8)
         retry.focus_set()
 
     def _draw_home_art(self, canvas: tk.Canvas) -> None:

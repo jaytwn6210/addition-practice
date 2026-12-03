@@ -16,7 +16,7 @@ from velopack import GithubSource, UpdateManager
 
 
 def update_source() -> tuple[str, str] | None:
-    override = os.environ.get("ADDITION_UPDATE_SOURCE")
+    override = os.environ.get("ADDITION_UPDATE_SOURCE") if not getattr(sys, "frozen", False) else None
     if override:
         return ("github", override) if override.startswith("https://github.com/") else ("local", override)
 
@@ -42,7 +42,6 @@ class StartupUpdater:
         self.events: queue.SimpleQueue[tuple[str, Any]] = queue.SimpleQueue()
         self.manager: UpdateManager | None = None
         self.update_info: Any = None
-        self.newer_version_found = False
 
     def start(self) -> None:
         self.manager = None
@@ -50,19 +49,20 @@ class StartupUpdater:
         try:
             source = update_source()
         except (OSError, ValueError, json.JSONDecodeError) as error:
-            self.app.show_update_error(
-                f"更新設定無法讀取：{error}", can_continue=not self.newer_version_found
-            )
+            self.app.show_update_error(f"更新設定無法讀取：{error}")
             return
         if source is None:
-            self.app.show_home()
+            if getattr(sys, "frozen", False):
+                self.app.show_update_error("找不到更新來源，無法確認是否為最新版本。")
+            else:
+                self.app.show_home()
             return
         self.app.show_update_status("正在檢查是否有新版本…")
-        thread = threading.Thread(target=self._check_and_download, args=(source,), daemon=True)
+        thread = threading.Thread(target=self._check, args=(source,), daemon=True)
         thread.start()
         self.app.after(100, self._poll)
 
-    def _check_and_download(self, source: tuple[str, str]) -> None:
+    def _check(self, source: tuple[str, str]) -> None:
         try:
             kind, location = source
             self.manager = UpdateManager(GithubSource(location) if kind == "github" else location)
@@ -70,11 +70,25 @@ class StartupUpdater:
             if info is None:
                 self.events.put(("current", None))
                 return
-            self.newer_version_found = True
             self.update_info = info
             self.events.put(("found", None))
+        except Exception as error:
+            self.events.put(("error", str(error)))
+
+    def download(self) -> None:
+        if self.manager is None or self.update_info is None:
+            self.app.show_update_error("找不到新版資訊，請重新檢查。")
+            return
+        self.app.show_update_status("正在下載更新…")
+        thread = threading.Thread(target=self._download, daemon=True)
+        thread.start()
+        self.app.after(100, self._poll)
+
+    def _download(self) -> None:
+        try:
+            assert self.manager is not None and self.update_info is not None
             self.manager.download_updates(
-                info, lambda progress: self.events.put(("progress", progress))
+                self.update_info, lambda progress: self.events.put(("progress", progress))
             )
             self.events.put(("ready", None))
         except Exception as error:
@@ -87,7 +101,8 @@ class StartupUpdater:
                 self.app.show_home()
                 return
             if event == "found":
-                self.app.show_update_status("找到新版本，正在下載更新…")
+                self.app.show_update_required()
+                return
             elif event == "progress":
                 self.app.show_update_status(f"正在下載更新… {detail}%")
             elif event == "ready":
@@ -95,9 +110,7 @@ class StartupUpdater:
                 self.app.after(100, self._apply)
                 return
             elif event == "error":
-                self.app.show_update_error(
-                    f"更新未完成：{detail}", can_continue=not self.newer_version_found
-                )
+                self.app.show_update_error(f"更新未完成：{detail}")
                 return
         self.app.after(100, self._poll)
 
@@ -105,6 +118,6 @@ class StartupUpdater:
         try:
             assert self.manager is not None and self.update_info is not None
             self.manager.apply_updates_and_restart(self.update_info)
-            self.app.show_update_error("更新程式未重新啟動，請重試。", can_continue=False)
+            self.app.show_update_error("更新程式未重新啟動，請重試。")
         except Exception as error:
-            self.app.show_update_error(f"安裝新版失敗：{error}", can_continue=False)
+            self.app.show_update_error(f"安裝新版失敗：{error}")
