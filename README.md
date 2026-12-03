@@ -26,10 +26,10 @@ dotnet tool install vpk --version 1.2.161 --tool-path .tools
 建立正式更新來源的安裝包：
 
 ```powershell
-.\scripts\build-release.ps1 -Version 1.0.2 -SourceType Github -Source 'https://github.com/jaytwn6210/addition-practice'
+.\scripts\build-release.ps1 -Version 1.0.3 -SourceType Github -Source 'https://github.com/jaytwn6210/addition-practice'
 ```
 
-腳本會先檢查 `VERSION`，用 PyInstaller `--onedir` 封裝，再由 Velopack 產出 `artifacts/1.0.2/`。指定本機更新來源時必須加上 `-TestBuild`，產物會放在 `.codex_tmp/test-artifacts/`，避免誤作正式版。執行建置時需讓 Python 可以讀取 Tcl/Tk 資源；受限沙箱可能讓 PyInstaller 誤判 Tkinter 不可用。安裝包會包含公開的更新來源網址，**不能把 GitHub 存取權杖放進程式或安裝包**。
+腳本會先檢查 `VERSION`，用 PyInstaller `--onedir` 封裝，再由 Velopack 產出 `artifacts/1.0.3/`。指定本機更新來源時必須加上 `-TestBuild`，產物會放在 `.codex_tmp/test-artifacts/`，避免誤作正式版。執行建置時需讓 Python 可以讀取 Tcl/Tk 資源；受限沙箱可能讓 PyInstaller 誤判 Tkinter 不可用。安裝包會包含公開的更新來源網址，**不能把 GitHub 存取權杖放進程式或安裝包**。
 
 使用者首次執行 Setup 安裝。後續啟動會先檢查 GitHub Releases，確認目前是最新版本才開放練習；若找到新版，會彈出只能選擇「立即更新」或「關閉程式」的視窗。檢查、下載或安裝失敗時，只能重試或關閉程式。離線時也無法使用安裝版。直接以 Python 執行原始碼時，若沒有封裝的更新設定，仍可進入畫面供開發使用。每個畫面右上角顯示目前安裝版本。
 
